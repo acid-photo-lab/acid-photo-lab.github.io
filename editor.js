@@ -75,7 +75,21 @@ let sliderBeat;
 let sliderVoice;
 let sliderSoundTimer;
 
+function releaseAudio() {
+  clearTimeout(sliderSoundTimer);
+  sliderVoice = undefined;
+  sliderBeat = undefined;
+
+  const previousAudio = audio;
+  audio = undefined;
+  soundOutput = undefined;
+  if (previousAudio && previousAudio.state !== "closed") {
+    void previousAudio.close().catch(() => {});
+  }
+}
+
 function readyAudio() {
+  if (audio?.state === "closed" || audio?.state === "interrupted") releaseAudio();
   if (!audio) {
     audio = new AudioEngine();
     soundOutput = audio.createGain();
@@ -173,9 +187,15 @@ document.addEventListener("click", (event) => {
   if (control) playEditorSound(control.matches(".preset, [data-add-shape]"));
 }, true);
 
-for (const name of ["pointerup", "pointercancel", "blur", "pagehide"]) {
+for (const name of ["pointerup", "pointercancel", "blur"]) {
   window.addEventListener(name, stopSliderSound);
 }
+
+// Recreate the audio context on the next gesture after leaving the tab.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) releaseAudio();
+});
+window.addEventListener("pagehide", releaseAudio);
 
 const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
 const activeShape = () => settings.shapes.find((shape) => shape.id === selected);
